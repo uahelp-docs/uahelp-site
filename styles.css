@@ -1,0 +1,90 @@
+html{scroll-behavior:smooth;scroll-padding-top:88px}
+body{margin:0;background:#1C2B3A}
+[hidden]{display:none !important}
+.ub .chip{border:2px solid #DCE3E8;background:#F3F0E8}
+.ub .chip[aria-pressed="true"]{border-color:#1C2B3A;background:#E8D29C}
+.ub .chip:focus-visible{outline:3px solid #1C2B3A;outline-offset:2px}
+a{color:#1C2B3A;text-decoration-color:#D6A93F;text-underline-offset:4px;text-decoration-thickness:2px}
+a:hover{color:#1C2B3A}
+.ub *{box-sizing:border-box}
+.ub a:focus-visible,.ub button:focus-visible,.ub summary:focus-visible,.ub input:focus-visible{outline:3px solid #1C2B3A;outline-offset:2px}
+.ub .on-dark a:focus-visible,.ub .on-dark button:focus-visible,.ub .on-dark input:focus-visible{outline-color:#F3F0E8}
+.ub .btn{transition:background-color 240ms ease-out,color 240ms ease-out}
+.ub .btn-main:hover{background:#C4972F !important}
+.ub .btn-sec:hover{background:#DCE3E8 !important}
+.ub .btn-dark-main:hover{background:#E8D29C !important}
+.ub .btn-dark-sec:hover{background:#F3F0E8 !important;color:#1C2B3A !important}
+.ub .nav a{text-decoration:none}
+.ub .nav a:hover{text-decoration:underline;text-decoration-color:#D6A93F}
+.ub .field:focus{outline:none;border:2px solid #1C2B3A !important}
+.ub .field::placeholder{color:#5E6A75}
+.ub summary{list-style:none;cursor:pointer}
+.ub summary::-webkit-details-marker{display:none}
+.ub details[open] .plus-v{opacity:0}
+.ub .plus-v{transition:opacity 240ms ease-out}
+.ub .burger{display:none !important}
+.ub .logo-2{display:none !important}
+.ub .rev-card{break-inside:avoid;margin-bottom:24px}
+.ub .rev-grid::-webkit-scrollbar{display:none}
+.ub .fab:hover{background:#2A3D50 !important}
+.ub svg.logo-1,.ub svg.logo-2,.ub a svg{overflow:visible}
+.ub .man,.ub .man circle,.ub .man .arm{transform-box:fill-box}
+.ub .man{transform-origin:50% 100%}
+.ub .man circle{transform-origin:50% 50%}
+.ub .man .arm{transform-origin:50% 100%}
+.ub a:hover .man{animation:man-lean 1.8s ease-in-out}
+.ub a:hover .man circle{animation:man-head 1.8s ease-in-out}
+.ub a:hover .man .arm{animation:man-wave 1.8s ease-in-out}
+@keyframes man-lean{0%,100%{transform:none}15%,80%{transform:rotate(-4deg)}}
+@keyframes man-head{0%,100%{transform:none}15%,80%{transform:translate(-1.6px,0.6px)}}
+@keyframes man-wave{0%,100%{transform:none}15%{transform:rotate(22deg)}30%{transform:rotate(-4deg)}45%{transform:rotate(22deg)}60%{transform:rotate(-4deg)}75%{transform:rotate(16deg)}}
+.ub .fab{animation:fab-in 320ms ease-out both,fab-pulse 2.8s ease-in-out 0.6s infinite}
+.ub .fab::after{content:"";position:absolute;inset:-2px;border-radius:999px;border:2px solid #D6A93F;pointer-events:none;animation:fab-ring 2.8s ease-out 0.6s infinite}
+.ub .fab .fab-ic{animation:fab-nudge 2.8s ease-in-out 0.6s infinite}
+@keyframes fab-pulse{0%{transform:scale(1)}14%{transform:scale(1.05)}30%{transform:scale(0.99)}40%,100%{transform:scale(1)}}
+@keyframes fab-in{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes fab-ring{0%{opacity:0.9;transform:scale(1,1)}45%,100%{opacity:0;transform:scale(1.12,1.45)}}
+@keyframes fab-nudge{0%,32%,100%{transform:none}8%{transform:rotate(-14deg)}16%{transform:rotate(12deg)}24%{transform:rotate(-6deg)}}
+@media (max-width:1099px){
+  .ub .nav{display:none !important}
+  .ub .burger{display:inline-flex !important}
+  .ub .hdr-btn{display:none !important}
+}
+@media (max-width:767px){
+  .ub .btn-full{width:100% !important}
+  .ub .step-line{display:none !important}
+  .ub .logo-1{display:none !important}
+  .ub .logo-2{display:block !important}
+  .ub .fab{left:16px !important;right:16px !important;bottom:16px !important}
+  .ub .rev-grid{columns:auto !important;display:flex !important;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:-20px;padding-inline:20px;scrollbar-width:none}
+  .ub .rev-card{flex:0 0 82%;margin-bottom:0 !important;scroll-snap-align:start;align-self:flex-start}
+  .ub .rev-hint{display:block !important}
+}
+@media (prefers-reduced-motion:reduce){.ub *{transition:none !important}.ub .fab,.ub .fab::after,.ub .fab .fab-ic,.ub .man,.ub .man circle,.ub .man .arm{animation:none !important}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* ---------- Відгуки ---------- */
+.ub .rv-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:"a a b" "d c c";gap:24px}
+.ub .rv-card{margin:0;background:#F3F0E8;border-radius:24px;padding:clamp(24px,2.4vw,32px);display:flex;flex-direction:column;gap:12px;min-width:0}
+.ub .rv-a{grid-area:a}
+.ub .rv-b{grid-area:b}.ub .rv-c{grid-area:c}
+.ub .rv-d{grid-area:d}
+.ub .rv-tag{align-self:flex-start;justify-self:start;display:inline-flex;align-items:center;height:28px;padding-inline:12px;border-radius:999px;background:#DCE3E8;font-size:13px;font-weight:700;line-height:1;white-space:nowrap}
+.ub .rv-q{display:block;height:44px;font-family:'Wix Madefor Display',Georgia,serif;font-weight:800;font-size:72px;line-height:1;color:#D6A93F;margin-top:4px}
+.ub .rv-text{margin:0;flex:1;font-size:clamp(16px,1.3vw,17px);line-height:1.6}
+.ub .rv-who{display:flex;align-items:center;gap:12px;margin-top:8px}
+.ub .rv-ava{flex:none;width:44px;height:44px;border-radius:999px;background:#1C2B3A;color:#F3F0E8;display:grid;place-items:center;font-family:'Wix Madefor Display',system-ui,sans-serif;font-weight:800;font-size:18px}
+.ub .rv-who b{display:block;font-weight:700;font-size:16px;line-height:1.3}
+.ub .rv-who small{display:block;font-size:14px;line-height:1.3;opacity:.75}
+.ub .rv-hint{display:none;margin:-16px 0 0;font-size:14px;font-weight:700}
+@media (max-width:1099px){
+  .ub .rv-grid{grid-template-columns:1fr 1fr;grid-template-areas:"a a" "b c" "d d"}
+}
+@media (max-width:767px){
+  .ub .rv-grid{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:-20px;padding-inline:20px;scroll-padding-inline:20px;scrollbar-width:none}
+  .ub .rv-grid::-webkit-scrollbar{display:none}
+  .ub .rv-card{flex:0 0 84%;scroll-snap-align:start}
+  .ub .rv-hint{display:block}
+}
+
+@media (max-width:767px){.ub .pay-row{grid-template-columns:minmax(0,1fr) !important}}
