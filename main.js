@@ -128,13 +128,13 @@
         if (viaTelegram) {
           var ps = $$('p', sent);
           ps[0].textContent = 'Майже готово!';
-          ps[1].textContent = 'Ми відкрили Telegram із вашою заявкою — натисніть «Надіслати», і ми зв’яжемося з вами ' + CHAN_LABEL[chan] + '.';
+          ps[1].textContent = 'Ми відкрили Telegram із Вашою заявкою - натисніть «Надіслати», і ми зв’яжемося з Вами ' + CHAN_LABEL[chan] + '.';
         }
         sent.hidden = false;
         $('p', sent).focus();
       }
       function viaTelegram() {
-        var text = 'Доброго дня! Заявка з сайту UAHelp.\nІм’я: ' + (data.name || '—') + '\nТелефон: ' + data.phone + '\nЗв’язок: ' + data.channel;
+        var text = 'Доброго дня! Заявка з сайту UAHelp.\nІм’я: ' + (data.name || '-') + '\nТелефон: ' + data.phone + '\nЗв’язок: ' + data.channel;
         var url = telegramUrl(text);
         if (url) window.open(url, '_blank', 'noopener');
         done(true);
