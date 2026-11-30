@@ -4,6 +4,15 @@ body{margin:0;background:#1C2B3A}
 .ub .chip{border:2px solid #DCE3E8;background:#F3F0E8}
 .ub .chip[aria-pressed="true"]{border-color:#1C2B3A;background:#E8D29C}
 .ub .chip:focus-visible{outline:3px solid #1C2B3A;outline-offset:2px}
+.ub .chip[aria-pressed="true"]::before{content:"✓\00a0";content:"✓\00a0" / ""}
+.ub .legend-note{margin-left:6px;white-space:nowrap;font-weight:500;font-size:14px;color:#5E6A75}
+.ub .field-err{font-size:14px;font-weight:700;color:#B3261E}
+.ub .same-row{display:flex;align-items:flex-start;gap:10px;padding-top:4px;font-size:16px;line-height:1.4}
+.ub .same-row input{flex:none;width:20px;height:20px;margin:1px 0 0;accent-color:#1C2B3A;cursor:pointer}
+.ub .same-row label{cursor:pointer}
+.ub .contact-row{display:flex;flex-direction:column;gap:6px;min-width:0}
+.ub .contact-row label{font-weight:700;font-size:15px}
+.ub .contact-field{height:52px;padding-inline:18px;border-radius:16px;border:1.5px solid #5E6A75;background:#F3F0E8;color:#1C2B3A;font:500 17px 'Manrope',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;width:100%;min-width:0}
 a{color:#1C2B3A;text-decoration-color:#D6A93F;text-underline-offset:4px;text-decoration-thickness:2px}
 a:hover{color:#1C2B3A}
 .ub *{box-sizing:border-box}

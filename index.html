@@ -24,9 +24,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700&amp;family=Wix+Madefor+Display:wght@800&amp;display=swap">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=2">
 <script src="config.js"></script>
-<script src="main.js" defer></script>
+<script src="main.js?v=2" defer></script>
 </head>
 <body>
 <div class="ub" style="font-family:'Manrope',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;font-weight:500;color:#1C2B3A;background:#F3F0E8;-webkit-font-smoothing:antialiased">
@@ -339,12 +339,37 @@
                 <span id="err-c" class="form-err" role="alert" hidden style="font-size:14px;font-weight:700;color:#B3261E">Вкажіть номер разом із&nbsp;кодом країни.</span>
               </div>
               <fieldset style="border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;min-width:0">
-                <legend style="font-weight:700;font-size:16px;padding:0;margin-bottom:10px">Як із&nbsp;Вами зв’язатися?</legend>
+                <legend style="font-weight:700;font-size:16px;padding:0;margin-bottom:10px">Як із&nbsp;Вами зв’язатися? <span class="legend-note">можна кілька</span></legend>
                 <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
-                  <button type="button" class="chip" data-chan="call" aria-pressed="true" style="min-height:48px;padding:8px 12px;border-radius:999px;color:#1C2B3A;font:700 16px 'Manrope',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;cursor:pointer">Подзвонити</button>
+                  <button type="button" class="chip" data-chan="call" aria-pressed="false" style="min-height:48px;padding:8px 12px;border-radius:999px;color:#1C2B3A;font:700 16px 'Manrope',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;cursor:pointer">Подзвонити</button>
                   <button type="button" class="chip" data-chan="viber" aria-pressed="false" style="min-height:48px;padding:8px 12px;border-radius:999px;color:#1C2B3A;font:700 16px 'Manrope',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;cursor:pointer">Viber</button>
                   <button type="button" class="chip" data-chan="telegram" aria-pressed="false" style="min-height:48px;padding:8px 12px;border-radius:999px;color:#1C2B3A;font:700 16px 'Manrope',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;cursor:pointer">Telegram</button>
                   <button type="button" class="chip" data-chan="whatsapp" aria-pressed="false" style="min-height:48px;padding:8px 12px;border-radius:999px;color:#1C2B3A;font:700 16px 'Manrope',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;cursor:pointer">WhatsApp</button>
+                </div>
+                <span id="chan-err-c" class="field-err" role="alert" hidden>Оберіть хоча б один спосіб зв’язку.</span>
+                <div class="same-row" data-same-row hidden>
+                  <input id="same-c" name="same" type="checkbox" checked>
+                  <label for="same-c">Усі обрані способи — на&nbsp;цей номер</label>
+                </div>
+                <div class="contact-row" data-contact="call" hidden>
+                  <label for="contact-call-c">Подзвонити</label>
+                  <input id="contact-call-c" name="contact-call" class="field contact-field" type="tel" inputmode="tel" autocomplete="off" placeholder="+48 123 456 789" aria-describedby="contact-call-err-c">
+                  <span id="contact-call-err-c" class="field-err" role="alert" hidden>Вкажіть номер разом із&nbsp;кодом країни.</span>
+                </div>
+                <div class="contact-row" data-contact="viber" hidden>
+                  <label for="contact-viber-c">Viber</label>
+                  <input id="contact-viber-c" name="contact-viber" class="field contact-field" type="tel" inputmode="tel" autocomplete="off" placeholder="+48 123 456 789" aria-describedby="contact-viber-err-c">
+                  <span id="contact-viber-err-c" class="field-err" role="alert" hidden>Вкажіть номер разом із&nbsp;кодом країни.</span>
+                </div>
+                <div class="contact-row" data-contact="telegram" hidden>
+                  <label for="contact-telegram-c">Telegram</label>
+                  <input id="contact-telegram-c" name="contact-telegram" class="field contact-field" type="text" inputmode="text" autocomplete="off" placeholder="+48 123 456 789 або @username" aria-describedby="contact-telegram-err-c">
+                  <span id="contact-telegram-err-c" class="field-err" role="alert" hidden>Вкажіть номер або @username.</span>
+                </div>
+                <div class="contact-row" data-contact="whatsapp" hidden>
+                  <label for="contact-whatsapp-c">WhatsApp</label>
+                  <input id="contact-whatsapp-c" name="contact-whatsapp" class="field contact-field" type="tel" inputmode="tel" autocomplete="off" placeholder="+48 123 456 789" aria-describedby="contact-whatsapp-err-c">
+                  <span id="contact-whatsapp-err-c" class="field-err" role="alert" hidden>Вкажіть номер разом із&nbsp;кодом країни.</span>
                 </div>
               </fieldset>
               <div aria-hidden="true" style="position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden">
@@ -408,12 +433,37 @@
                 <span id="err-m" class="form-err" role="alert" hidden style="font-size:14px;font-weight:700;color:#B3261E">Вкажіть номер разом із&nbsp;кодом країни.</span>
               </div>
               <fieldset style="border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;min-width:0">
-                <legend style="font-weight:700;font-size:16px;padding:0;margin-bottom:10px">Як із&nbsp;Вами зв’язатися?</legend>
+                <legend style="font-weight:700;font-size:16px;padding:0;margin-bottom:10px">Як із&nbsp;Вами зв’язатися? <span class="legend-note">можна кілька</span></legend>
                 <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
-                  <button type="button" class="chip" data-chan="call" aria-pressed="true" style="min-height:48px;padding:8px 12px;border-radius:999px;color:#1C2B3A;font:700 16px 'Manrope',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;cursor:pointer">Подзвонити</button>
+                  <button type="button" class="chip" data-chan="call" aria-pressed="false" style="min-height:48px;padding:8px 12px;border-radius:999px;color:#1C2B3A;font:700 16px 'Manrope',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;cursor:pointer">Подзвонити</button>
                   <button type="button" class="chip" data-chan="viber" aria-pressed="false" style="min-height:48px;padding:8px 12px;border-radius:999px;color:#1C2B3A;font:700 16px 'Manrope',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;cursor:pointer">Viber</button>
                   <button type="button" class="chip" data-chan="telegram" aria-pressed="false" style="min-height:48px;padding:8px 12px;border-radius:999px;color:#1C2B3A;font:700 16px 'Manrope',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;cursor:pointer">Telegram</button>
                   <button type="button" class="chip" data-chan="whatsapp" aria-pressed="false" style="min-height:48px;padding:8px 12px;border-radius:999px;color:#1C2B3A;font:700 16px 'Manrope',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;cursor:pointer">WhatsApp</button>
+                </div>
+                <span id="chan-err-m" class="field-err" role="alert" hidden>Оберіть хоча б один спосіб зв’язку.</span>
+                <div class="same-row" data-same-row hidden>
+                  <input id="same-m" name="same" type="checkbox" checked>
+                  <label for="same-m">Усі обрані способи — на&nbsp;цей номер</label>
+                </div>
+                <div class="contact-row" data-contact="call" hidden>
+                  <label for="contact-call-m">Подзвонити</label>
+                  <input id="contact-call-m" name="contact-call" class="field contact-field" type="tel" inputmode="tel" autocomplete="off" placeholder="+48 123 456 789" aria-describedby="contact-call-err-m">
+                  <span id="contact-call-err-m" class="field-err" role="alert" hidden>Вкажіть номер разом із&nbsp;кодом країни.</span>
+                </div>
+                <div class="contact-row" data-contact="viber" hidden>
+                  <label for="contact-viber-m">Viber</label>
+                  <input id="contact-viber-m" name="contact-viber" class="field contact-field" type="tel" inputmode="tel" autocomplete="off" placeholder="+48 123 456 789" aria-describedby="contact-viber-err-m">
+                  <span id="contact-viber-err-m" class="field-err" role="alert" hidden>Вкажіть номер разом із&nbsp;кодом країни.</span>
+                </div>
+                <div class="contact-row" data-contact="telegram" hidden>
+                  <label for="contact-telegram-m">Telegram</label>
+                  <input id="contact-telegram-m" name="contact-telegram" class="field contact-field" type="text" inputmode="text" autocomplete="off" placeholder="+48 123 456 789 або @username" aria-describedby="contact-telegram-err-m">
+                  <span id="contact-telegram-err-m" class="field-err" role="alert" hidden>Вкажіть номер або @username.</span>
+                </div>
+                <div class="contact-row" data-contact="whatsapp" hidden>
+                  <label for="contact-whatsapp-m">WhatsApp</label>
+                  <input id="contact-whatsapp-m" name="contact-whatsapp" class="field contact-field" type="tel" inputmode="tel" autocomplete="off" placeholder="+48 123 456 789" aria-describedby="contact-whatsapp-err-m">
+                  <span id="contact-whatsapp-err-m" class="field-err" role="alert" hidden>Вкажіть номер разом із&nbsp;кодом країни.</span>
                 </div>
               </fieldset>
               <div aria-hidden="true" style="position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden">
