@@ -1,4 +1,5 @@
-// Чисті функції для обробки заявки з сайту (контракт — docs/telegram-leads/TZ.md, «Крок 0»).
+// Чисті функції для обробки заявки з сайту (контракт — docs/telegram-leads/TZ.md і
+// docs/contact-channels/TZ.md, «Крок 0»).
 
 export const CHANNEL_LABELS = Object.freeze({
   call: 'Дзвінок',
@@ -7,10 +8,17 @@ export const CHANNEL_LABELS = Object.freeze({
   whatsapp: 'WhatsApp',
 });
 
+// Фіксований порядок контактів у повідомленні й кнопках.
+export const CHANNEL_ORDER = Object.freeze(['call', 'viber', 'telegram', 'whatsapp']);
+
 const NAME_MAX = 100;
 const PHONE_MAX_LEN = 32;
 const PHONE_MIN_DIGITS = 8;
 const PHONE_MAX_DIGITS = 15;
+const CONTACTS_MAX = 4;
+const TG_USERNAME_RE = /^@?([A-Za-z][A-Za-z0-9_]{4,31})$/;
+// Сторінка /go приймає лише 8–15 цифр — інакше кнопка вела б на «Посилання недійсне».
+const GO_DIGITS_RE = /^\d{8,15}$/;
 
 export function escapeHtml(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -34,22 +42,64 @@ export function isHoneypotFilled(body) {
   return isPlainObject(body) && body.website !== undefined && body.website !== '';
 }
 
-// Повертає { ok: true, lead: { name, phone, channel } } або { ok: false }.
+function isValidPhone(s) {
+  if (s.length > PHONE_MAX_LEN) return false;
+  const digitCount = s.replace(/\D/g, '').length;
+  return digitCount >= PHONE_MIN_DIGITS && digitCount <= PHONE_MAX_DIGITS;
+}
+
+function isKnownChannel(channel) {
+  return typeof channel === 'string' && Object.hasOwn(CHANNEL_LABELS, channel);
+}
+
+// Нормалізоване значення контакту або null, якщо воно порушує правила каналу.
+// Telegram: username (зберігаємо як `@ім’я`) або телефон; решта каналів — лише телефон.
+function normalizeContactValue(channel, raw) {
+  if (typeof raw !== 'string') return null;
+  const value = raw.trim();
+  if (channel === 'telegram') {
+    const m = TG_USERNAME_RE.exec(value);
+    if (m) return '@' + m[1];
+  }
+  return isValidPhone(value) ? value : null;
+}
+
+// Контакти у фіксованому порядку CHANNEL_ORDER або null, якщо масив порушує контракт.
+function validateContacts(contacts) {
+  if (!Array.isArray(contacts) || contacts.length < 1 || contacts.length > CONTACTS_MAX) return null;
+  const byChannel = new Map();
+  for (const item of contacts) {
+    if (!isPlainObject(item)) return null;
+    const { channel, value } = item;
+    if (!isKnownChannel(channel) || byChannel.has(channel)) return null;
+    const normalized = normalizeContactValue(channel, value);
+    if (normalized === null) return null;
+    byChannel.set(channel, normalized);
+  }
+  return CHANNEL_ORDER.filter((c) => byChannel.has(c)).map((channel) => ({ channel, value: byChannel.get(channel) }));
+}
+
+// Повертає { ok: true, lead: { name, phone, contacts: [{ channel, value }] } } або { ok: false }.
+// Без `contacts` приймається старе поле `channel` (сумісність зі старим main.js з кешу):
+// воно стає єдиним контактом на основний номер. Якщо є обидва — `channel` ігнорується.
 export function validateLead(body) {
   if (!isPlainObject(body)) return { ok: false };
-  const { name = '', phone, channel, website = '' } = body;
-  if (typeof name !== 'string' || typeof phone !== 'string' ||
-      typeof channel !== 'string' || typeof website !== 'string') {
+  const { name = '', phone, contacts, channel, website = '' } = body;
+  if (typeof name !== 'string' || typeof phone !== 'string' || typeof website !== 'string') {
     return { ok: false };
   }
   const nameTrim = name.trim();
   if ([...nameTrim].length > NAME_MAX) return { ok: false };
   const phoneTrim = phone.trim();
-  if (phoneTrim.length > PHONE_MAX_LEN) return { ok: false };
-  const digitCount = phoneTrim.replace(/\D/g, '').length;
-  if (digitCount < PHONE_MIN_DIGITS || digitCount > PHONE_MAX_DIGITS) return { ok: false };
-  if (!Object.hasOwn(CHANNEL_LABELS, channel)) return { ok: false };
-  return { ok: true, lead: { name: nameTrim, phone: phoneTrim, channel } };
+  if (!isValidPhone(phoneTrim)) return { ok: false };
+  let list = null;
+  if (contacts !== undefined) {
+    list = validateContacts(contacts);
+  } else if (isKnownChannel(channel)) {
+    list = validateContacts([{ channel, value: phoneTrim }]);
+  }
+  if (!list) return { ok: false };
+  return { ok: true, lead: { name: nameTrim, phone: phoneTrim, contacts: list } };
 }
 
 // { international: true, display: '+<цифри>', digits } — номер з кодом країни (`+` або `00`);
@@ -64,16 +114,72 @@ export function normalizePhone(raw) {
   return { international: false, display: s, digits };
 }
 
-// reply_markup з кнопками для зв'язку або null, якщо номер без коду країни.
-export function buildKeyboard(phone) {
-  const p = typeof phone === 'string' ? normalizePhone(phone) : phone;
-  if (!p || !p.international) return null;
-  return {
-    inline_keyboard: [[
-      { text: 'WhatsApp', url: 'https://wa.me/' + p.digits },
-      { text: 'Telegram', url: 'https://t.me/+' + p.digits },
-    ]],
-  };
+// { username } для Telegram-username, інакше { phone: normalizePhone(value) }.
+function parseContact({ channel, value }) {
+  if (channel === 'telegram') {
+    const m = TG_USERNAME_RE.exec(String(value));
+    if (m) return { username: m[1] };
+  }
+  return { phone: normalizePhone(value) };
+}
+
+// Контакти заявки у фіксованому порядку, по одному на канал.
+function orderedContacts(lead) {
+  const list = Array.isArray(lead.contacts) ? lead.contacts : [];
+  return CHANNEL_ORDER
+    .map((channel) => list.find((c) => c && c.channel === channel))
+    .filter(Boolean);
+}
+
+// Origin для посилань /go (лише http/https) або null, якщо не задано чи некоректний.
+function publicBase(publicOrigin) {
+  if (typeof publicOrigin !== 'string' || !publicOrigin.trim()) return null;
+  try {
+    const u = new URL(publicOrigin.trim());
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+// URL кнопки будується лише з цифр номера або перевіреного username — сирий ввід клієнта туди не потрапляє.
+function contactButton(contact, base) {
+  const c = parseContact(contact);
+  if (c.username) return { text: 'Telegram', url: 'https://t.me/' + c.username };
+  const { international, digits } = c.phone;
+  if (!international || !digits) return null;
+  switch (contact.channel) {
+    case 'call':
+      return base && GO_DIGITS_RE.test(digits) ? { text: 'Подзвонити', url: `${base}/go#call/${digits}` } : null;
+    case 'viber':
+      return base && GO_DIGITS_RE.test(digits) ? { text: 'Viber', url: `${base}/go#viber/${digits}` } : null;
+    case 'telegram':
+      return { text: 'Telegram', url: 'https://t.me/+' + digits };
+    case 'whatsapp':
+      return { text: 'WhatsApp', url: 'https://wa.me/' + digits };
+    default:
+      return null;
+  }
+}
+
+// reply_markup з кнопками лише для обраних способів (по 2 в ряд) або null, якщо робочих посилань немає.
+export function buildKeyboard(lead, publicOrigin) {
+  const base = publicBase(publicOrigin);
+  const buttons = orderedContacts(lead).map((c) => contactButton(c, base)).filter(Boolean);
+  if (buttons.length === 0) return null;
+  const rows = [];
+  for (let i = 0; i < buttons.length; i += 2) rows.push(buttons.slice(i, i + 2));
+  return { inline_keyboard: rows };
+}
+
+// Компактний опис контакту: той самий номер, що й основний, — лише назва; інакше назва + значення в дужках.
+function formatContact(contact, mainDigits) {
+  const label = CHANNEL_LABELS[contact.channel];
+  const c = parseContact(contact);
+  if (c.username) return `${label} (@${c.username})`;
+  if (c.phone.digits === mainDigits) return label;
+  if (c.phone.international) return `${label} (${c.phone.display})`;
+  return `${label} (${cleanText(c.phone.display)} — без коду країни)`;
 }
 
 export function formatKyivDate(date) {
@@ -98,7 +204,8 @@ export function formatLeadMessage(lead, date) {
     '📞 Телефон: ' + escapeHtml(phone.international ? phone.display : cleanText(phone.display)),
   ];
   if (!phone.international) lines.push('⚠️ Номер без коду країни');
-  lines.push('💬 Зв’язок: ' + escapeHtml(CHANNEL_LABELS[lead.channel] || lead.channel));
+  const contacts = orderedContacts(lead).map((c) => formatContact(c, phone.digits));
+  lines.push('💬 Зв’язок: ' + escapeHtml(contacts.join(', ')));
   lines.push('🕒 ' + formatKyivDate(date) + ' (Київ)');
   return lines.join('\n');
 }

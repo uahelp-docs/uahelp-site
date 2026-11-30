@@ -4,15 +4,18 @@ import {
   validateLead, normalizePhone, formatLeadMessage, buildKeyboard, isAllowedOrigin, escapeHtml,
 } from './lead.mjs';
 
-const base = { name: '', phone: '+48 123 456 789', channel: 'viber', website: '' };
+const PHONE = '+48 123 456 789';
+const base = { name: '', phone: PHONE, contacts: [{ channel: 'viber', value: PHONE }], website: '' };
 const DATE = new Date('2026-11-30T12:05:00Z');
+const ORIGIN = 'https://uahelp-docs.com';
+const withContacts = (contacts) => ({ ...base, contacts });
+const lead = (contacts, phone = PHONE) => ({ name: '', phone, contacts });
 
-test('validateLead: правила полів контракту (критерій 2)', () => {
+test('validateLead: базові правила name/phone без змін', () => {
   assert.deepEqual(validateLead(base), {
-    ok: true, lead: { name: '', phone: '+48 123 456 789', channel: 'viber' },
+    ok: true, lead: { name: '', phone: PHONE, contacts: [{ channel: 'viber', value: PHONE }] },
   });
   assert.equal(validateLead({ ...base, phone: '1234567' }).ok, false);
-  assert.equal(validateLead({ ...base, channel: 'sms' }).ok, false);
   assert.equal(validateLead({ ...base, name: 'а'.repeat(101) }).ok, false);
 });
 
@@ -27,50 +30,204 @@ test('validateLead: межі — 8 і 15 цифр, name рівно 100 симв�
   assert.equal(validateLead([base]).ok, false);
 });
 
-test('formatLeadMessage екранує HTML від клієнта (критерій 3)', () => {
-  const text = formatLeadMessage({ name: '<b>Іван</b>', phone: '+48123456789', channel: 'call' }, DATE);
-  assert.ok(text.includes('👤 Ім’я: &lt;b&gt;Іван&lt;/b&gt;'));
-  assert.ok(!text.includes('<b>Іван'));
-  assert.equal(escapeHtml('a & <b>'), 'a &amp; &lt;b&gt;');
+test('validateLead: contacts — username нормалізується, порядок фіксований (критерій 2)', () => {
+  const r = validateLead(withContacts([
+    { channel: 'telegram', value: 'olena_k' },
+    { channel: 'call', value: ' +48 123 456 789 ' },
+  ]));
+  assert.deepEqual(r, {
+    ok: true,
+    lead: {
+      name: '', phone: PHONE,
+      contacts: [{ channel: 'call', value: '+48 123 456 789' }, { channel: 'telegram', value: '@olena_k' }],
+    },
+  });
 });
 
-test('formatLeadMessage: дата за Києвом і формат Кроку 0 (критерій 4)', () => {
-  const text = formatLeadMessage({ name: 'Олена', phone: '+48 123 456 789', channel: 'viber' }, DATE);
+test('validateLead: порушення правил contacts → ok:false (критерій 3)', () => {
+  const c = (channel, value = PHONE) => ({ channel, value });
+  const cases = {
+    'порожній масив': [],
+    '5 елементів': [c('call'), c('viber'), c('telegram'), c('whatsapp'), c('call')],
+    'дубль channel': [c('call'), c('call', '+380671234567')],
+    'channel sms': [c('sms')],
+    'viber з username': [c('viber', '@olena_k')],
+    'telegram username коротше 5': [c('telegram', '@abc')],
+    'telegram username з цифри': [c('telegram', '@1abcde')],
+    'value 7 цифр': [c('whatsapp', '1234567')],
+    'не масив': { channel: 'call', value: PHONE },
+    'null замість масиву': null,
+    'елемент не об’єкт': ['call'],
+    'елемент null': [null],
+    'value не рядок': [c('call', 48123456789)],
+    'channel не рядок': [{ channel: ['call'], value: PHONE }],
+    'channel з прототипу': [c('__proto__')],
+  };
+  for (const [label, contacts] of Object.entries(cases)) {
+    assert.deepEqual(validateLead(withContacts(contacts)), { ok: false }, label);
+  }
+});
+
+test('validateLead: межі contacts — username 5/32/33, рівно 4 контакти, 15/16 цифр', () => {
+  const tg = (value) => validateLead(withContacts([{ channel: 'telegram', value }]));
+  assert.equal(tg('@a' + 'b'.repeat(4)).lead.contacts[0].value, '@abbbb');
+  assert.equal(tg('a' + 'b'.repeat(31)).lead.contacts[0].value, '@a' + 'b'.repeat(31));
+  assert.equal(tg('@a' + 'b'.repeat(32)).ok, false);
+  assert.equal(tg('@olena k').ok, false);
+
+  const all = validateLead(withContacts(['whatsapp', 'telegram', 'viber', 'call'].map((channel) => ({ channel, value: PHONE }))));
+  assert.deepEqual(all.lead.contacts.map((x) => x.channel), ['call', 'viber', 'telegram', 'whatsapp']);
+
+  const wa = (value) => validateLead(withContacts([{ channel: 'whatsapp', value }])).ok;
+  assert.equal(wa('+123456789012345'), true);
+  assert.equal(wa('+1234567890123456'), false);
+  assert.equal(wa('+1 ' + '-'.repeat(30) + '2345678'), false);
+});
+
+test('validateLead: сумісність зі старим полем channel (критерій 4)', () => {
+  const old = { name: '', phone: ' +48 123 456 789 ', channel: 'viber', website: '' };
+  assert.deepEqual(validateLead(old), {
+    ok: true, lead: { name: '', phone: PHONE, contacts: [{ channel: 'viber', value: PHONE }] },
+  });
+  const { channel, ...neither } = old;
+  assert.equal(channel, 'viber');
+  assert.deepEqual(validateLead(neither), { ok: false });
+  assert.deepEqual(validateLead({ ...old, channel: 'sms' }), { ok: false });
+
+  const both = validateLead({ ...old, channel: 'sms', contacts: [{ channel: 'whatsapp', value: PHONE }] });
+  assert.deepEqual(both.lead.contacts, [{ channel: 'whatsapp', value: PHONE }]);
+  assert.deepEqual(validateLead({ ...old, contacts: [] }), { ok: false });
+});
+
+test('formatLeadMessage: компактний рядок «Зв’язок» (критерій 5)', () => {
+  const text = formatLeadMessage({
+    name: 'Олена', phone: PHONE,
+    contacts: [
+      { channel: 'call', value: '+48123456789' },
+      { channel: 'viber', value: '+380 67 123 45 67' },
+      { channel: 'telegram', value: '@olena_k' },
+    ],
+  }, DATE);
   assert.equal(text, [
     '🔔 <b>Нова заявка з сайту</b>',
     '',
     '👤 Ім’я: Олена',
     '📞 Телефон: +48123456789',
-    '💬 Зв’язок: Viber',
+    '💬 Зв’язок: Дзвінок, Viber (+380671234567), Telegram (@olena_k)',
     '🕒 30.11.2026, 14:05 (Київ)',
   ].join('\n'));
-  const empty = formatLeadMessage({ name: '', phone: '+48123456789', channel: 'call' }, DATE);
-  assert.ok(empty.includes('👤 Ім’я: —') && empty.includes('💬 Зв’язок: Дзвінок'));
+
+  const local = formatLeadMessage(lead([{ channel: 'viber', value: '0671234567' }]), DATE);
+  assert.ok(local.includes('💬 Зв’язок: Viber (0671234567 — без коду країни)\n'));
+  const empty = formatLeadMessage(lead([{ channel: 'call', value: PHONE }], '+48123456789'), DATE);
+  assert.ok(empty.includes('👤 Ім’я: —') && empty.includes('💬 Зв’язок: Дзвінок\n'));
 });
 
-test('normalizePhone і кнопки: з кодом країни і без (критерій 5)', () => {
-  const intl = normalizePhone('+48 123-456-789');
-  assert.equal(intl.display, '+48123456789');
-  assert.deepEqual(buildKeyboard(intl), {
-    inline_keyboard: [[
-      { text: 'WhatsApp', url: 'https://wa.me/48123456789' },
-      { text: 'Telegram', url: 'https://t.me/+48123456789' },
-    ]],
-  });
-  assert.equal(normalizePhone('0048 123 456 789').display, '+48123456789');
+test('formatLeadMessage екранує HTML від клієнта в імені й контакті (критерій 6)', () => {
+  const value = '<067>&1234567';
+  assert.equal(validateLead(withContacts([{ channel: 'viber', value }])).ok, true);
+  const text = formatLeadMessage({ name: '<b>Іван</b>', phone: PHONE, contacts: [{ channel: 'viber', value }] }, DATE);
+  assert.ok(text.includes('👤 Ім’я: &lt;b&gt;Іван&lt;/b&gt;'));
+  assert.ok(text.includes('Viber (&lt;067&gt;&amp;1234567 — без коду країни)'));
+  const body = text.replace('<b>Нова заявка з сайту</b>', '');
+  assert.ok(!/[<>]/.test(body) && !/&(?!lt;|gt;|amp;)/.test(body));
+  assert.equal(escapeHtml('a & <b>'), 'a &amp; &lt;b&gt;');
+});
 
-  const local = normalizePhone('0931234567');
-  assert.equal(local.international, false);
-  assert.equal(local.display, '0931234567');
-  assert.equal(buildKeyboard(local), null);
-  const text = formatLeadMessage({ name: '', phone: '0931234567', channel: 'call' }, DATE);
-  assert.ok(text.includes('📞 Телефон: 0931234567\n⚠️ Номер без коду країни'));
+test('formatLeadMessage: дата за Києвом, основний номер без коду', () => {
+  const text = formatLeadMessage(lead([{ channel: 'call', value: '0931234567' }], '0931234567'), DATE);
+  assert.ok(text.includes('📞 Телефон: 0931234567\n⚠️ Номер без коду країни\n💬 Зв’язок: Дзвінок\n🕒 30.11.2026, 14:05 (Київ)'));
 });
 
 test('formatLeadMessage прибирає розриви рядків і bidi-символи з даних клієнта', () => {
-  const text = formatLeadMessage({ name: 'Іван\n📞 Телефон: +1\u202e', phone: '093\n1234567', channel: 'call' }, DATE);
+  const text = formatLeadMessage({
+    name: 'Іван\n📞 Телефон: +1‮', phone: '093\n1234567',
+    contacts: [{ channel: 'viber', value: '067\n1234567‮' }],
+  }, DATE);
   assert.ok(text.includes('👤 Ім’я: Іван 📞 Телефон: +1\n'));
   assert.ok(text.includes('📞 Телефон: 093 1234567\n'));
+  assert.ok(text.includes('💬 Зв’язок: Viber (067 1234567 — без коду країни)\n'));
+});
+
+test('normalizePhone: код країни через + або 00', () => {
+  assert.equal(normalizePhone('+48 123-456-789').display, '+48123456789');
+  assert.equal(normalizePhone('0048 123 456 789').display, '+48123456789');
+  const local = normalizePhone('0931234567');
+  assert.equal(local.international, false);
+  assert.equal(local.display, '0931234567');
+});
+
+test('buildKeyboard: лише обрані, по 2 в ряд, фіксований порядок (критерій 7)', () => {
+  assert.deepEqual(buildKeyboard(lead([{ channel: 'telegram', value: PHONE }]), ORIGIN), {
+    inline_keyboard: [[{ text: 'Telegram', url: 'https://t.me/+48123456789' }]],
+  });
+  const all = lead(['whatsapp', 'telegram', 'viber', 'call'].map((channel) => ({ channel, value: PHONE })));
+  assert.deepEqual(buildKeyboard(all, ORIGIN), {
+    inline_keyboard: [
+      [
+        { text: 'Подзвонити', url: 'https://uahelp-docs.com/go#call/48123456789' },
+        { text: 'Viber', url: 'https://uahelp-docs.com/go#viber/48123456789' },
+      ],
+      [
+        { text: 'Telegram', url: 'https://t.me/+48123456789' },
+        { text: 'WhatsApp', url: 'https://wa.me/48123456789' },
+      ],
+    ],
+  });
+  assert.deepEqual(buildKeyboard(all, ORIGIN + '/'), buildKeyboard(all, ORIGIN));
+});
+
+test('buildKeyboard: username і різні номери для різних способів (критерій 8)', () => {
+  assert.deepEqual(buildKeyboard(lead([{ channel: 'telegram', value: '@olena_k' }]), ORIGIN), {
+    inline_keyboard: [[{ text: 'Telegram', url: 'https://t.me/olena_k' }]],
+  });
+  const kb = buildKeyboard(lead([
+    { channel: 'call', value: '+48 111 111 111' },
+    { channel: 'viber', value: '+380 67 123 45 67' },
+    { channel: 'telegram', value: '0049 151 2345678' },
+    { channel: 'whatsapp', value: '+1 202 555 0100' },
+  ]), ORIGIN);
+  assert.deepEqual(kb.inline_keyboard.flat().map((b) => b.url), [
+    'https://uahelp-docs.com/go#call/48111111111',
+    'https://uahelp-docs.com/go#viber/380671234567',
+    'https://t.me/+491512345678',
+    'https://wa.me/12025550100',
+  ]);
+});
+
+test('buildKeyboard: без PUBLIC_ORIGIN немає «Подзвонити» і «Viber» (критерій 9)', () => {
+  const all = lead(['call', 'viber', 'telegram', 'whatsapp'].map((channel) => ({ channel, value: PHONE })));
+  const expected = {
+    inline_keyboard: [[
+      { text: 'Telegram', url: 'https://t.me/+48123456789' },
+      { text: 'WhatsApp', url: 'https://wa.me/48123456789' },
+    ]],
+  };
+  for (const origin of [undefined, '', '   ', 'not a url', 'javascript:alert(1)']) {
+    assert.deepEqual(buildKeyboard(all, origin), expected, String(origin));
+  }
+  assert.equal(buildKeyboard(lead([{ channel: 'call', value: PHONE }]), ''), null);
+});
+
+test('buildKeyboard: усі контакти без коду країни → null (критерій 10)', () => {
+  const local = lead(['call', 'viber', 'telegram', 'whatsapp'].map((channel) => ({ channel, value: '0671234567' })));
+  assert.equal(buildKeyboard(local, ORIGIN), null);
+  // /go приймає лише 8–15 цифр: «00» + 6 цифр — кнопки «Подзвонити» немає.
+  assert.equal(buildKeyboard(lead([{ channel: 'call', value: '00123456' }]), ORIGIN), null);
+});
+
+test('buildKeyboard: сирий ввід з HTML/URL-символами не потрапляє в URL кнопки', () => {
+  const nasty = '+48<123>&"456 789/#?';
+  const contacts = ['call', 'viber', 'telegram', 'whatsapp'].map((channel) => ({ channel, value: nasty }));
+  const r = validateLead(withContacts(contacts));
+  assert.equal(r.ok, true);
+  const urls = buildKeyboard(r.lead, ORIGIN).inline_keyboard.flat().map((b) => b.url);
+  assert.deepEqual(urls, [
+    'https://uahelp-docs.com/go#call/48123456789',
+    'https://uahelp-docs.com/go#viber/48123456789',
+    'https://t.me/+48123456789',
+    'https://wa.me/48123456789',
+  ]);
 });
 
 test('isAllowedOrigin: точний збіг зі списком, www. дозволено', () => {
