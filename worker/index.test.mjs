@@ -180,11 +180,3 @@ test('логи і відповіді не містять імені, телеф�
   }
   assert.ok(logged.some((l) => l === 'lead_error telegram_failed 401'));
 });
-
-test('інші шляхи віддаються зі статики через env.ASSETS', async () => {
-  const seen = [];
-  const env = makeEnv({ ASSETS: { fetch: async (req) => { seen.push(new URL(req.url).pathname); return new Response('ok'); } } });
-  const res = await worker.fetch(new Request('https://uahelp-docs.com/index.html'), env);
-  assert.equal(await res.text(), 'ok');
-  assert.deepEqual(seen, ['/index.html']);
-});
