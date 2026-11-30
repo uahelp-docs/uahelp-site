@@ -7,7 +7,7 @@ Live-перевірка: після хвилі 1, замовник сам ств
 ## Стан блоків
 | Блок | Рівень (старт → фінал) | Стан | Сесія | Гілка | Коміт злиття | Раунди ревью |
 |---|---|---|---|---|---|---|
-| B1 Worker | XL | на ревью | b1-worker | claude/tl-b1-worker-7f9443 | — | 1 |
+| B1 Worker | XL → XL | закрито | b1-worker | claude/tl-b1-worker-7f9443 | 3f91e4c | 2 |
 | B2 Фронтенд | M → M | закрито | b2-frontend | claude/tl-b2-frontend-65dfc7 | c07f5eb | 1 |
 | B3 Документація | S → S | закрито | b3-docs | claude/tl-b3-docs-6641c5 | 95dbea6 | 1 |
 
@@ -30,8 +30,16 @@ Live-перевірка: після хвилі 1, замовник сам ств
 - Ескалація: немає
 - Відкриті питання: немає
 
-## Хвилі
-- Хвиля 1: B1, B2, B3 — тести хвилі: `node --test worker/` + smoke → —
+### B1 — 2026-11-30
+- Зроблено: Worker `worker/index.mjs` + чисті функції `worker/lead.mjs`, POST /api/lead за контрактом Кроку 0 (Origin, honeypot, ліміт 5/60 с, ≤4 KB, таймаут Telegram 8 с, логи без персональних даних), wrangler.jsonc (main, ASSETS, run_worker_first, ratelimits), .assetsignore (worker, docs, .dev.vars), .gitignore (.dev.vars, .wrangler). 20 тестів node:test.
+- Коміти: 66b334d + e8d378a (виправлення), злито в feature/telegram-leads (3f91e4c)
+- Рішення: ліміт fail-open (без binding або при помилці лімітера заявка проходить); ім'я і номер без коду країни очищаються від переносів і bidi-символів
+- Ревью: коректність — APPROVED з 1-го раунду; безпека — CHANGES_REQUESTED (major: 3 тести понад бюджет без обґрунтування) → APPROVED у 2-му раунді
+- Minor від ревьюверів: трейси wrangler зберігають URL з токеном (рекомендовано `observability.traces.enabled: false`); тіло без поля website не вважається honeypot; обірваний потік тіла → не-JSON 500; cleanText не прибирає U+061C і нульової ширини; одиночний сурогат проходить валідацію; `00123456` показується як `+123456`; номер без коду країни — до ~24 довільних символів (за контрактом); критерій 9 розбито на 4 тести; зайвий експорт handleLead
+- Ескалація: немає
+- Відкриті питання: рекомендація вимкнути трейси — на рішення замовника
+
+- Хвиля 1: B1, B2, B3 — тести хвилі: `node --test "worker/*.test.mjs"` → 20 passed, 0 failed; `node --check` main.js, config.js, worker/index.mjs, worker/lead.mjs → чисто. Live-smoke з тестовим каналом — очікує .dev.vars від замовника
 
 ## Фінал
 - Повний прогін: —
