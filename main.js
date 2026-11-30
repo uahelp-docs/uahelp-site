@@ -69,7 +69,7 @@
       else if (menu && !menu.hidden) { setMenu(false); burger.focus(); }
     }
     if (e.key === 'Tab' && !modal.hidden) {           // фокус не виходить за межі вікна
-      var f = $$('button, [href], input, [tabindex]:not([tabindex="-1"])', modal).filter(function (el) { return !el.hidden && el.offsetParent !== null; });
+      var f = $$('button, [href], input:not([tabindex="-1"]), [tabindex]:not([tabindex="-1"])', modal).filter(function (el) { return !el.hidden && el.offsetParent !== null; });
       if (!f.length) return;
       var firstEl = f[0], lastEl = f[f.length - 1];
       if (e.shiftKey && document.activeElement === firstEl) { e.preventDefault(); lastEl.focus(); }
@@ -100,7 +100,7 @@
         chips.forEach(function (c) { c.setAttribute('aria-pressed', c === chip ? 'true' : 'false'); });
       });
     });
-    var phone = $('input[name="phone"]', form), err = $('.form-err', form);
+    var phone = $('input[name="phone"]', form), err = $('.form-err', form), sending = false;
     phone.addEventListener('input', function () { err.hidden = true; phone.removeAttribute('aria-invalid'); });
 
     form.addEventListener('submit', function (e) {
@@ -109,48 +109,55 @@
         err.hidden = false; phone.setAttribute('aria-invalid', 'true'); phone.focus();
         return;
       }
+      if (sending) return;                            // повторне натискання не створює другу заявку
       var active = $('.chip[aria-pressed="true"]', form);
       var chan = active ? active.getAttribute('data-chan') : 'call';
-      var data = {
-        name: $('input[name="name"]', form).value.trim(),
-        phone: phone.value.trim(),
-        channel: CHAN_NAME[chan],
-        page: location.href,
-        sentAt: new Date().toISOString()
-      };
+      var name = $('input[name="name"]', form).value.trim();
+      var phoneVal = phone.value.trim();
       var endpoint = (cfg.leads && cfg.leads.endpoint || '').trim();
       var submitBtn = $('button[type="submit"]', form);
+      var sent = $('.form-sent', form);
 
-      function done(viaTelegram) {
+      function showSent() {
         $('.form-open', form).hidden = true;
-        var sent = $('.form-sent', form);
-        $('[data-chan-label]', sent).textContent = CHAN_LABEL[chan];
-        if (viaTelegram) {
-          var ps = $$('p', sent);
-          ps[0].textContent = 'Майже готово!';
-          ps[1].textContent = 'Ми відкрили Telegram із Вашою заявкою - натисніть «Надіслати», і ми зв’яжемося з Вами ' + CHAN_LABEL[chan] + '.';
-        }
+        var label = $('[data-chan-label]', sent);       // у запасному екрані його немає
+        if (label) label.textContent = CHAN_LABEL[chan];
         sent.hidden = false;
         $('p', sent).focus();
       }
-      function viaTelegram() {
-        var text = 'Доброго дня! Заявка з сайту UAHelp.\nІм’я: ' + (data.name || '-') + '\nТелефон: ' + data.phone + '\nЗв’язок: ' + data.channel;
+      // Запасний сценарій: Telegram відкриває сам клієнт кліком по кнопці
+      // (window.open після fetch браузер блокує як спливаюче вікно)
+      function fallback() {
+        var text = 'Доброго дня! Заявка з сайту UAHelp.\nІм’я: ' + (name || '-') + '\nТелефон: ' + phoneVal + '\nЗв’язок: ' + CHAN_NAME[chan];
         var url = telegramUrl(text);
-        if (url) window.open(url, '_blank', 'noopener');
-        done(true);
+        var ps = $$('p', sent);
+        ps[0].textContent = 'Майже готово!';
+        ps[1].textContent = 'Не вдалося надіслати заявку автоматично. Натисніть кнопку нижче - відкриється Telegram із готовим текстом заявки, залишиться тільки надіслати.';
+        var link = $('.form-tg', sent);
+        if (link && url) { link.href = url; link.hidden = false; }
+        showSent();
       }
-      if (!endpoint) { viaTelegram(); return; }
+
+      if (!endpoint) { fallback(); return; }
+      sending = true;
       submitBtn.disabled = true;
+      var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+      var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 10000);
       fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify(data)
-      }).then(function (r) {
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        done(false);
-      }).catch(function () {
-        viaTelegram();
-      }).then(function () { submitBtn.disabled = false; });
+        body: JSON.stringify({
+          name: name,
+          phone: phoneVal,
+          channel: chan,
+          website: $('input[name="website"]', form).value
+        }),
+        signal: ctrl ? ctrl.signal : undefined
+      }).then(function (r) { return r.ok; }, function () { return false; })
+        .then(function (ok) {
+          clearTimeout(timer);
+          if (ok) showSent(); else fallback();
+        });
     });
   });
 })();
