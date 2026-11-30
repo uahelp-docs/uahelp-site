@@ -88,3 +88,7 @@ a:hover{color:#1C2B3A}
 }
 
 @media (max-width:767px){.ub .pay-row{grid-template-columns:minmax(0,1fr) !important}}
+
+/* ---------- Hero: блок «Безкоштовна консультація» ---------- */
+.ub .offer-btn:focus-visible{outline-color:#F3F0E8 !important}
+@media (max-width:767px){.ub .offer-top{align-items:stretch !important}.ub .offer-btn{width:100%;padding-inline:20px !important;white-space:nowrap}.ub .offer-ic{display:none !important}}
