@@ -12,7 +12,8 @@
     "run_worker_first": ["/api/*"]
   },
   "vars": {
-    "ALLOWED_ORIGINS": "https://uahelp-docs.com,https://www.uahelp-docs.com"
+    "ALLOWED_ORIGINS": "https://uahelp-docs.com,https://www.uahelp-docs.com",
+    "PUBLIC_ORIGIN": "https://uahelp-docs.com"
   },
   "ratelimits": [
     {

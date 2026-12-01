@@ -1,5 +1,5 @@
 import {
-  validateLead, isHoneypotFilled, normalizePhone, formatLeadMessage, buildKeyboard, isAllowedOrigin,
+  validateLead, isHoneypotFilled, formatLeadMessage, buildKeyboard, isAllowedOrigin,
 } from './lead.mjs';
 
 const MAX_BODY_BYTES = 4096;
@@ -122,7 +122,7 @@ export async function handleLead(request, env) {
     parse_mode: 'HTML',
     link_preview_options: { is_disabled: true },
   };
-  const keyboard = buildKeyboard(normalizePhone(lead.phone));
+  const keyboard = buildKeyboard(lead, env.PUBLIC_ORIGIN);
   if (keyboard) payload.reply_markup = keyboard;
 
   if (!(await sendToTelegram(token, chatId, payload))) return fail(502, 'telegram_failed');

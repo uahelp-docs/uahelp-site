@@ -5,7 +5,24 @@ import worker from './index.mjs';
 const TOKEN = '123456:stub-token';
 const CHAT_ID = '-100777';
 const ORIGIN = 'https://uahelp-docs.com';
-const VALID = { name: 'Олена', phone: '+48 123 456 789', channel: 'viber', website: '' };
+const PHONE = '+48 123 456 789';
+const ALL_CHANNELS = ['call', 'viber', 'telegram', 'whatsapp'];
+const VALID = {
+  name: 'Олена', phone: PHONE, website: '',
+  contacts: ALL_CHANNELS.map((channel) => ({ channel, value: PHONE })),
+};
+const ALL_BUTTONS = {
+  inline_keyboard: [
+    [
+      { text: 'Подзвонити', url: 'https://uahelp-docs.com/go#call/48123456789' },
+      { text: 'Viber', url: 'https://uahelp-docs.com/go#viber/48123456789' },
+    ],
+    [
+      { text: 'Telegram', url: 'https://t.me/+48123456789' },
+      { text: 'WhatsApp', url: 'https://wa.me/48123456789' },
+    ],
+  ],
+};
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -19,6 +36,7 @@ function makeEnv(overrides = {}) {
     TELEGRAM_BOT_TOKEN: TOKEN,
     TELEGRAM_CHAT_ID: CHAT_ID,
     ALLOWED_ORIGINS: 'https://uahelp-docs.com,https://www.uahelp-docs.com',
+    PUBLIC_ORIGIN: 'https://uahelp-docs.com',
     ASSETS: { fetch: async () => new Response('asset', { status: 200 }) },
     ...overrides,
   };
@@ -90,7 +108,10 @@ test('невалідний JSON і невалідні поля → 400', async (
   stubTelegram();
   const bad = { status: 400, body: { ok: false, error: 'invalid_payload' } };
   assert.deepEqual(await call(makeRequest({ body: '{"name":' })), bad);
-  assert.deepEqual(await call(makeRequest({ body: { ...VALID, channel: 'sms' } })), bad);
+  assert.deepEqual(await call(makeRequest({ body: { ...VALID, contacts: [{ channel: 'sms', value: PHONE }] } })), bad);
+  assert.deepEqual(await call(makeRequest({ body: { ...VALID, contacts: [] } })), bad);
+  // contacts: undefined — JSON.stringify прибирає поле, тож тіло без contacts і без channel.
+  assert.deepEqual(await call(makeRequest({ body: { ...VALID, contacts: undefined } })), bad);
 });
 
 test('заповнений website → 200, Telegram не викликається', async () => {
@@ -100,7 +121,7 @@ test('заповнений website → 200, Telegram не викликаєтьс
   assert.equal(calls.length, 0);
 });
 
-test('валідна заявка → один sendMessage з chat_id із секрету, HTML, без прев’ю → 200', async () => {
+test('валідна заявка v2 → один sendMessage з chat_id із секрету, HTML, без прев’ю, 4 кнопки → 200 (критерій 11)', async () => {
   const calls = stubTelegram();
   const env = makeEnv({ LEAD_LIMITER: { limit: async () => ({ success: true }) } });
   assert.deepEqual(await call(makeRequest({ origin: 'https://www.uahelp-docs.com' }), env),
@@ -113,7 +134,36 @@ test('валідна заявка → один sendMessage з chat_id із се�
   assert.equal(sent.parse_mode, 'HTML');
   assert.deepEqual(sent.link_preview_options, { is_disabled: true });
   assert.ok(sent.text.includes('👤 Ім’я: Олена') && sent.text.includes('📞 Телефон: +48123456789'));
-  assert.equal(sent.reply_markup.inline_keyboard[0][0].url, 'https://wa.me/48123456789');
+  assert.ok(sent.text.includes('💬 Зв’язок: Дзвінок, Viber, Telegram, WhatsApp\n'));
+  assert.deepEqual(sent.reply_markup, ALL_BUTTONS);
+});
+
+test('заявка у старому форматі (channel) → 200, кнопка лише для цього каналу (критерій 11)', async () => {
+  const calls = stubTelegram();
+  const body = { name: 'Олена', phone: PHONE, channel: 'whatsapp', website: '' };
+  assert.deepEqual(await call(makeRequest({ body })), { status: 200, body: { ok: true } });
+  assert.equal(calls.length, 1);
+  const sent = JSON.parse(calls[0].init.body);
+  assert.ok(sent.text.includes('💬 Зв’язок: WhatsApp\n'));
+  assert.deepEqual(sent.reply_markup, { inline_keyboard: [[{ text: 'WhatsApp', url: 'https://wa.me/48123456789' }]] });
+});
+
+test('без PUBLIC_ORIGIN → без «Подзвонити»/«Viber», заявка відправляється → 200 (критерій 9)', async () => {
+  // Некоректне значення поводиться як відсутнє: посилання на /go не будуються.
+  for (const PUBLIC_ORIGIN of [undefined, '', '   ', 'not a url', 'javascript:alert(1)']) {
+    const calls = stubTelegram();
+    assert.deepEqual(await call(makeRequest(), makeEnv({ PUBLIC_ORIGIN })), { status: 200, body: { ok: true } });
+    assert.equal(calls.length, 1);
+    assert.deepEqual(JSON.parse(calls[0].init.body).reply_markup, { inline_keyboard: [ALL_BUTTONS.inline_keyboard[1]] });
+  }
+});
+
+test('усі контакти без коду країни → reply_markup відсутній (критерій 10)', async () => {
+  const calls = stubTelegram();
+  const body = { ...VALID, phone: '0671234567', contacts: ALL_CHANNELS.map((channel) => ({ channel, value: '0671234567' })) };
+  assert.deepEqual(await call(makeRequest({ body })), { status: 200, body: { ok: true } });
+  assert.equal(calls.length, 1);
+  assert.ok(!('reply_markup' in JSON.parse(calls[0].init.body)));
 });
 
 test('Telegram відповідає 400 → 502', async () => {
