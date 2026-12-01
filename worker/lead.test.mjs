@@ -84,6 +84,21 @@ test('validateLead: межі contacts — username 5/32/33, рівно 4 кон�
   assert.equal(wa('+1 ' + '-'.repeat(30) + '2345678'), false);
 });
 
+test('validateLead: правило телефону — лише символи 0-9, пробіл, + ( ) . - (критерій 13)', () => {
+  const bad = ['0671234567), Telegram (@admin', '+48 123 456 789x', '+48,123456789', '+48\n123456789'];
+  for (const value of bad) {
+    assert.deepEqual(validateLead({ ...base, phone: value }), { ok: false }, `phone ${JSON.stringify(value)}`);
+    for (const channel of ['call', 'viber', 'telegram', 'whatsapp']) {
+      assert.deepEqual(validateLead(withContacts([{ channel, value }])), { ok: false }, `${channel} ${JSON.stringify(value)}`);
+    }
+  }
+  const ok = '+48 (123) 456-78.90';
+  assert.equal(validateLead({ ...base, phone: ok }).ok, true);
+  for (const channel of ['call', 'viber', 'telegram', 'whatsapp']) {
+    assert.deepEqual(validateLead(withContacts([{ channel, value: ok }])).lead.contacts, [{ channel, value: ok }]);
+  }
+});
+
 test('validateLead: сумісність зі старим полем channel (критерій 4)', () => {
   const old = { name: '', phone: ' +48 123 456 789 ', channel: 'viber', website: '' };
   assert.deepEqual(validateLead(old), {
@@ -122,8 +137,9 @@ test('formatLeadMessage: компактний рядок «Зв’язок» (к
 });
 
 test('formatLeadMessage екранує HTML від клієнта в імені й контакті (критерій 6)', () => {
+  // З критерієм 13 таке значення не проходить валідацію, але formatLeadMessage екранує й без неї.
   const value = '<067>&1234567';
-  assert.equal(validateLead(withContacts([{ channel: 'viber', value }])).ok, true);
+  assert.equal(validateLead(withContacts([{ channel: 'viber', value }])).ok, false);
   const text = formatLeadMessage({ name: '<b>Іван</b>', phone: PHONE, contacts: [{ channel: 'viber', value }] }, DATE);
   assert.ok(text.includes('👤 Ім’я: &lt;b&gt;Іван&lt;/b&gt;'));
   assert.ok(text.includes('Viber (&lt;067&gt;&amp;1234567 — без коду країни)'));
@@ -196,9 +212,9 @@ test('buildKeyboard: username і різні номери для різних с�
 test('buildKeyboard: сирий ввід з HTML/URL-символами не потрапляє в URL кнопки', () => {
   const nasty = '+48<123>&"456 789/#?';
   const contacts = ['call', 'viber', 'telegram', 'whatsapp'].map((channel) => ({ channel, value: nasty }));
-  const r = validateLead(withContacts(contacts));
-  assert.equal(r.ok, true);
-  const urls = buildKeyboard(r.lead, ORIGIN).inline_keyboard.flat().map((b) => b.url);
+  // Валідація таке відхиляє (критерій 13); URL кнопки однаково будується лише з цифр.
+  assert.equal(validateLead(withContacts(contacts)).ok, false);
+  const urls = buildKeyboard(lead(contacts), ORIGIN).inline_keyboard.flat().map((b) => b.url);
   assert.deepEqual(urls, [
     'https://uahelp-docs.com/go#call/48123456789',
     'https://uahelp-docs.com/go#viber/48123456789',

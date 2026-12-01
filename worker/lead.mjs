@@ -15,6 +15,7 @@ const NAME_MAX = 100;
 const PHONE_MAX_LEN = 32;
 const PHONE_MIN_DIGITS = 8;
 const PHONE_MAX_DIGITS = 15;
+const PHONE_CHARS_RE = /^[0-9 +().-]+$/;
 const CONTACTS_MAX = 4;
 const TG_USERNAME_RE = /^@?([A-Za-z][A-Za-z0-9_]{4,31})$/;
 // Сторінка /go приймає лише 8–15 цифр — інакше кнопка вела б на «Посилання недійсне».
@@ -42,8 +43,10 @@ export function isHoneypotFilled(body) {
   return isPlainObject(body) && body.website !== undefined && body.website !== '';
 }
 
+// Правило телефону: 8–15 цифр, рядок ≤ 32 і лише ASCII-цифри, пробіл, + ( ) . -
+// (літери, `@`, `,`, переноси тощо дозволили б імітувати в «Зв’язок» ще один спосіб зв’язку).
 function isValidPhone(s) {
-  if (s.length > PHONE_MAX_LEN) return false;
+  if (s.length > PHONE_MAX_LEN || !PHONE_CHARS_RE.test(s)) return false;
   const digitCount = s.replace(/\D/g, '').length;
   return digitCount >= PHONE_MIN_DIGITS && digitCount <= PHONE_MAX_DIGITS;
 }
