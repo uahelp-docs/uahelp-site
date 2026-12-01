@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>UAHelp</title>
+<style>
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F3F0E8;color:#1C2B3A;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-align:center;padding:16px;box-sizing:border-box}
+  main{max-width:360px}
+  .num{font-size:1.4rem;font-weight:600;margin:0 0 20px}
+  .btn{display:inline-block;background:#D6A93F;color:#1C2B3A;font-weight:600;text-decoration:none;padding:14px 28px;border-radius:10px;font-size:1.1rem}
+  [hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+  <p id="num" class="num" hidden></p>
+  <a id="btn" class="btn" hidden></a>
+  <p id="err" hidden>Посилання недійсне.</p>
+</main>
+<script>
+(function () {
+  var m = /^#(call|viber)\/(\d{8,15})$/.exec(location.hash);
+  if (!m) { document.getElementById('err').hidden = false; return; }
+  var kind = m[1], digits = m[2];
+  var target = kind === 'call' ? 'tel:+' + digits : 'viber://chat?number=%2B' + digits;
+  var btn = document.getElementById('btn');
+  btn.href = target;
+  btn.textContent = kind === 'call' ? 'Подзвонити' : 'Відкрити Viber';
+  btn.hidden = false;
+  var num = document.getElementById('num');
+  num.textContent = '+' + digits;
+  num.hidden = false;
+  location.replace(target);
+})();
+</script>
+</body>
+</html>
