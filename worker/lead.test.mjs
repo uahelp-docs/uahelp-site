@@ -89,9 +89,7 @@ test('validateLead: сумісність зі старим полем channel (�
   assert.deepEqual(validateLead(old), {
     ok: true, lead: { name: '', phone: PHONE, contacts: [{ channel: 'viber', value: PHONE }] },
   });
-  const { channel, ...neither } = old;
-  assert.equal(channel, 'viber');
-  assert.deepEqual(validateLead(neither), { ok: false });
+  assert.deepEqual(validateLead({ ...old, channel: undefined }), { ok: false });
   assert.deepEqual(validateLead({ ...old, channel: 'sms' }), { ok: false });
 
   const both = validateLead({ ...old, channel: 'sms', contacts: [{ channel: 'whatsapp', value: PHONE }] });
@@ -141,8 +139,8 @@ test('formatLeadMessage: дата за Києвом, основний номер
 
 test('formatLeadMessage прибирає розриви рядків і bidi-символи з даних клієнта', () => {
   const text = formatLeadMessage({
-    name: 'Іван\n📞 Телефон: +1‮', phone: '093\n1234567',
-    contacts: [{ channel: 'viber', value: '067\n1234567‮' }],
+    name: 'Іван\n📞 Телефон: +1\u202e', phone: '093\n1234567',
+    contacts: [{ channel: 'viber', value: '067\n1234567\u202e' }],
   }, DATE);
   assert.ok(text.includes('👤 Ім’я: Іван 📞 Телефон: +1\n'));
   assert.ok(text.includes('📞 Телефон: 093 1234567\n'));
@@ -195,27 +193,6 @@ test('buildKeyboard: username і різні номери для різних с�
   ]);
 });
 
-test('buildKeyboard: без PUBLIC_ORIGIN немає «Подзвонити» і «Viber» (критерій 9)', () => {
-  const all = lead(['call', 'viber', 'telegram', 'whatsapp'].map((channel) => ({ channel, value: PHONE })));
-  const expected = {
-    inline_keyboard: [[
-      { text: 'Telegram', url: 'https://t.me/+48123456789' },
-      { text: 'WhatsApp', url: 'https://wa.me/48123456789' },
-    ]],
-  };
-  for (const origin of [undefined, '', '   ', 'not a url', 'javascript:alert(1)']) {
-    assert.deepEqual(buildKeyboard(all, origin), expected, String(origin));
-  }
-  assert.equal(buildKeyboard(lead([{ channel: 'call', value: PHONE }]), ''), null);
-});
-
-test('buildKeyboard: усі контакти без коду країни → null (критерій 10)', () => {
-  const local = lead(['call', 'viber', 'telegram', 'whatsapp'].map((channel) => ({ channel, value: '0671234567' })));
-  assert.equal(buildKeyboard(local, ORIGIN), null);
-  // /go приймає лише 8–15 цифр: «00» + 6 цифр — кнопки «Подзвонити» немає.
-  assert.equal(buildKeyboard(lead([{ channel: 'call', value: '00123456' }]), ORIGIN), null);
-});
-
 test('buildKeyboard: сирий ввід з HTML/URL-символами не потрапляє в URL кнопки', () => {
   const nasty = '+48<123>&"456 789/#?';
   const contacts = ['call', 'viber', 'telegram', 'whatsapp'].map((channel) => ({ channel, value: nasty }));
@@ -228,6 +205,8 @@ test('buildKeyboard: сирий ввід з HTML/URL-символами не п�
     'https://t.me/+48123456789',
     'https://wa.me/48123456789',
   ]);
+  // /go приймає лише 8–15 цифр: «00» + 6 цифр — кнопки «Подзвонити» немає.
+  assert.equal(buildKeyboard(lead([{ channel: 'call', value: '00123456' }]), ORIGIN), null);
 });
 
 test('isAllowedOrigin: точний збіг зі списком, www. дозволено', () => {

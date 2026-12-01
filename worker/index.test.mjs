@@ -110,9 +110,8 @@ test('невалідний JSON і невалідні поля → 400', async (
   assert.deepEqual(await call(makeRequest({ body: '{"name":' })), bad);
   assert.deepEqual(await call(makeRequest({ body: { ...VALID, contacts: [{ channel: 'sms', value: PHONE }] } })), bad);
   assert.deepEqual(await call(makeRequest({ body: { ...VALID, contacts: [] } })), bad);
-  const { contacts, ...noContacts } = VALID;
-  assert.ok(contacts);
-  assert.deepEqual(await call(makeRequest({ body: noContacts })), bad);
+  // contacts: undefined — JSON.stringify прибирає поле, тож тіло без contacts і без channel.
+  assert.deepEqual(await call(makeRequest({ body: { ...VALID, contacts: undefined } })), bad);
 });
 
 test('заповнений website → 200, Telegram не викликається', async () => {
@@ -150,7 +149,8 @@ test('заявка у старому форматі (channel) → 200, кноп�
 });
 
 test('без PUBLIC_ORIGIN → без «Подзвонити»/«Viber», заявка відправляється → 200 (критерій 9)', async () => {
-  for (const PUBLIC_ORIGIN of [undefined, '']) {
+  // Некоректне значення поводиться як відсутнє: посилання на /go не будуються.
+  for (const PUBLIC_ORIGIN of [undefined, '', '   ', 'not a url', 'javascript:alert(1)']) {
     const calls = stubTelegram();
     assert.deepEqual(await call(makeRequest(), makeEnv({ PUBLIC_ORIGIN })), { status: 200, body: { ok: true } });
     assert.equal(calls.length, 1);
