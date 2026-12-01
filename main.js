@@ -92,28 +92,99 @@
 
   /* ---------- Форми заявки ---------- */
   var CHAN_LABEL = { call: 'телефоном', viber: 'у Viber', telegram: 'у Telegram', whatsapp: 'у WhatsApp' };
-  var CHAN_NAME = { call: 'дзвінок', viber: 'Viber', telegram: 'Telegram', whatsapp: 'WhatsApp' };
+  var CHAN_NAME = { call: 'Дзвінок', viber: 'Viber', telegram: 'Telegram', whatsapp: 'WhatsApp' };
+  var TG_USER = /^@?[A-Za-z][A-Za-z0-9_]{4,31}$/;
+  function isPhone(v) {                                 // правило телефону з контракту
+    var n = digits(v).length;
+    return v.length <= 32 && /^[0-9 +().-]+$/.test(v) && n >= 8 && n <= 15;
+  }
+  function normPhone(v) {                               // як normalizePhone на сервері
+    var s = String(v).trim(), d = digits(s);
+    if (s.charAt(0) === '+' || s.slice(0, 2) === '00') {
+      if (s.charAt(0) !== '+') d = d.slice(2);
+      return { intl: true, digits: d };
+    }
+    return { intl: false, digits: d };
+  }
+  // «телефоном або у Telegram», «телефоном, у Viber або у Telegram»
+  function joinOr(list) {
+    return list.length < 2 ? list.join('') : list.slice(0, -1).join(', ') + ' або ' + list[list.length - 1];
+  }
+  // Компактний рядок «Зв’язок» — як у повідомленні сервера
+  function contactLine(contacts, phoneVal) {
+    var main = normPhone(phoneVal).digits;
+    return contacts.map(function (c) {
+      var label = CHAN_NAME[c.channel];
+      if (c.channel === 'telegram' && TG_USER.test(c.value)) return label + ' (@' + c.value.replace(/^@/, '') + ')';
+      var p = normPhone(c.value);
+      if (p.digits === main) return label;
+      return label + ' (' + (p.intl ? '+' + p.digits : c.value + ' — без коду країни') + ')';
+    }).join(', ');
+  }
+  function setInvalid(input, errEl, bad) {
+    errEl.hidden = !bad;
+    if (bad) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid');
+  }
+
   $$('.lead-form').forEach(function (form) {
     var chips = $$('.chip', form);
+    var phone = $('input[name="phone"]', form), err = $('.form-err', form), sending = false;
+    var chanErr = $('[id^="chan-err-"]', form);
+    var sameRow = $('[data-same-row]', form), same = $('input[name="same"]', form);
+    var rows = {};
+    $$('[data-contact]', form).forEach(function (row) {
+      var input = $('input', row), rowErr = $('.field-err', row);
+      rows[row.getAttribute('data-contact')] = { row: row, input: input, err: rowErr };
+      input.addEventListener('input', function () { setInvalid(input, rowErr, false); });
+    });
+    function selected() {                             // канали обраних чипів у порядку чипів
+      return chips.filter(function (c) { return c.getAttribute('aria-pressed') === 'true'; })
+        .map(function (c) { return c.getAttribute('data-chan'); });
+    }
+    // Галочку видно при ≥ 1 обраному способі; поля — лише обраних і лише коли галочку знято
+    function sync() {
+      var sel = selected();
+      sameRow.hidden = !sel.length;
+      Object.keys(rows).forEach(function (ch) {
+        var r = rows[ch], show = !same.checked && sel.indexOf(ch) !== -1;
+        if (show && r.row.hidden && !r.input.value) r.input.value = phone.value.trim();
+        if (!show) setInvalid(r.input, r.err, false);
+        r.row.hidden = !show;
+      });
+    }
     chips.forEach(function (chip) {
       chip.addEventListener('click', function () {
-        chips.forEach(function (c) { c.setAttribute('aria-pressed', c === chip ? 'true' : 'false'); });
+        chip.setAttribute('aria-pressed', chip.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+        chanErr.hidden = true;
+        sync();
       });
     });
-    var phone = $('input[name="phone"]', form), err = $('.form-err', form), sending = false;
-    phone.addEventListener('input', function () { err.hidden = true; phone.removeAttribute('aria-invalid'); });
+    same.addEventListener('change', sync);
+    phone.addEventListener('input', function () { setInvalid(phone, err, false); });
 
     form.addEventListener('submit', function (e) {
       e.preventDefault();
-      if (digits(phone.value).length < 8) {
-        err.hidden = false; phone.setAttribute('aria-invalid', 'true'); phone.focus();
-        return;
+      var sel = selected(), firstBad = null;
+      function check(bad, input, errEl) {
+        if (errEl) setInvalid(input, errEl, bad);
+        if (bad && !firstBad) firstBad = input;
       }
+      check(!isPhone(phone.value.trim()), phone, err);
+      chanErr.hidden = sel.length > 0;
+      check(!sel.length, chips[0], null);
+      if (!same.checked) {
+        sel.forEach(function (ch) {
+          var r = rows[ch], v = r.input.value.trim();
+          check(!(isPhone(v) || (ch === 'telegram' && TG_USER.test(v))), r.input, r.err);
+        });
+      }
+      if (firstBad) { firstBad.focus(); return; }
       if (sending) return;                            // повторне натискання не створює другу заявку
-      var active = $('.chip[aria-pressed="true"]', form);
-      var chan = active ? active.getAttribute('data-chan') : 'call';
       var name = $('input[name="name"]', form).value.trim();
       var phoneVal = phone.value.trim();
+      var contacts = sel.map(function (ch) {
+        return { channel: ch, value: same.checked ? phoneVal : rows[ch].input.value.trim() };
+      });
       var endpoint = (cfg.leads && cfg.leads.endpoint || '').trim();
       var submitBtn = $('button[type="submit"]', form);
       var sent = $('.form-sent', form);
@@ -121,14 +192,14 @@
       function showSent() {
         $('.form-open', form).hidden = true;
         var label = $('[data-chan-label]', sent);       // у запасному екрані його немає
-        if (label) label.textContent = CHAN_LABEL[chan];
+        if (label) label.textContent = joinOr(sel.map(function (ch) { return CHAN_LABEL[ch]; }));
         sent.hidden = false;
         $('p', sent).focus();
       }
       // Запасний сценарій: Telegram відкриває сам клієнт кліком по кнопці
       // (window.open після fetch браузер блокує як спливаюче вікно)
       function fallback() {
-        var text = 'Доброго дня! Заявка з сайту UAHelp.\nІм’я: ' + (name || '-') + '\nТелефон: ' + phoneVal + '\nЗв’язок: ' + CHAN_NAME[chan];
+        var text = 'Доброго дня! Заявка з сайту UAHelp.\nІм’я: ' + (name || '-') + '\nТелефон: ' + phoneVal + '\nЗв’язок: ' + contactLine(contacts, phoneVal);
         var url = telegramUrl(text);
         var ps = $$('p', sent);
         ps[0].textContent = 'Майже готово!';
@@ -149,7 +220,7 @@
         body: JSON.stringify({
           name: name,
           phone: phoneVal,
-          channel: chan,
+          contacts: contacts,
           website: $('input[name="website"]', form).value
         }),
         signal: ctrl ? ctrl.signal : undefined
