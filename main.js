@@ -94,9 +94,9 @@
   var CHAN_LABEL = { call: 'телефоном', viber: 'у Viber', telegram: 'у Telegram', whatsapp: 'у WhatsApp' };
   var CHAN_NAME = { call: 'Дзвінок', viber: 'Viber', telegram: 'Telegram', whatsapp: 'WhatsApp' };
   var TG_USER = /^@?[A-Za-z][A-Za-z0-9_]{4,31}$/;
-  function isPhone(v) {                                 // правило поля phone з контракту
+  function isPhone(v) {                                 // правило телефону з контракту
     var n = digits(v).length;
-    return v.length <= 32 && n >= 8 && n <= 15;
+    return v.length <= 32 && /^[0-9 +().-]+$/.test(v) && n >= 8 && n <= 15;
   }
   function normPhone(v) {                               // як normalizePhone на сервері
     var s = String(v).trim(), d = digits(s);
@@ -169,7 +169,7 @@
         if (errEl) setInvalid(input, errEl, bad);
         if (bad && !firstBad) firstBad = input;
       }
-      check(digits(phone.value).length < 8, phone, err);
+      check(!isPhone(phone.value.trim()), phone, err);
       chanErr.hidden = sel.length > 0;
       check(!sel.length, chips[0], null);
       if (!same.checked) {
